@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Word Rain Game</title>
+<script src="/socket.io/socket.io.js"></script>
+
+<style>
+body{background:#ffeef6;font-family:sans-serif;text-align:center}
+#game{position:relative;height:500px;border:2px solid pink;margin:20px;overflow:hidden}
+.word{position:absolute;background:white;padding:6px 12px;border-radius:20px;font-weight:bold}
+.popup{position:absolute;color:#ff2f8b;font-size:22px;font-weight:bold}
+</style>
+
+</head>
+
+<body>
+
+<h1>💖 Word Rain</h1>
+
+<div id="game"></div>
+
+<h3>🏆 랭킹</h3>
+<div id="rank"></div>
+
+<button onclick="end()">게임 종료</button>
+
+<audio autoplay loop>
+<source src="https://cdn.pixabay.com/audio/2022/03/15/audio_8f6c7f8b6b.mp3">
+</audio>
+
+<script>
+
+const socket=io();
+const game=document.getElementById("game");
+
+let words={};
+
+socket.on("spawnWord",(w)=>{
+
+ const el=document.createElement("div");
+ el.className="word";
+ el.innerText=w.word;
+ el.style.left=w.x+"%";
+ el.dataset.id=w.id;
+
+ game.appendChild(el);
+
+ words[w.id]=el;
+
+ let y=0;
+
+ function fall(){
+
+  if(!words[w.id]) return;
+
+  y+=w.speed*8;
+  el.style.top=y+"px";
+
+  if(y>480){
+    el.remove();
+    delete words[w.id];
+    return;
+  }
+
+  requestAnimationFrame(fall);
+
+ }
+
+ fall();
+
+});
+
+socket.on("wordSolved",(d)=>{
+
+ for(let id in words){
+   words[id].remove();
+   delete words[id];
+ }
+
+ const popup=document.createElement("div");
+ popup.className="popup";
+ popup.innerText="🎉 "+d.player+" +"+d.points;
+ popup.style.left="40%";
+ popup.style.top="200px";
+ game.appendChild(popup);
+
+ setTimeout(()=>popup.remove(),1500);
+
+});
+
+socket.on("players",(p)=>{
+
+ document.getElementById("rank").innerHTML=
+ p.map((x,i)=>`${i+1}. ${x.name} ${x.score}`).join("<br>");
+
+});
+
+socket.on("gameEnded",(data)=>{
+
+ let html="<h2>🏆 최종 순위</h2>";
+
+ data.rankings.forEach((p,i)=>{
+   html+= (i+1)+". "+p.name+" "+p.score+"점<br>";
+ });
+
+ html+="<h2>오늘 나온 단어</h2>";
+
+ data.words.forEach(w=>{
+   html+=w.word+" = "+w.meaning+"<br>";
+ });
+
+ document.body.innerHTML=html;
+
+});
+
+function end(){
+ socket.emit("endGame");
+}
+
+</script>
+
+</body>
+</html>
